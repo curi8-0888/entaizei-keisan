@@ -60,12 +60,20 @@
   }
   .dpick .d-btn:hover{background:var(--accent-soft)}
   .dpick .d-btn:focus-visible{outline:2px solid var(--accent)}
-  /* ネイティブの日付入力は視覚的に隠し、ボタンから showPicker() で呼び出す。
+  /* ネイティブの日付入力を透明にして📅ボタンに重ね、これ自体をクリック対象にする。
      WebKit 専用の擬似要素に依存しないので Firefox / Safari でも同じ見た目になる。 */
   .dpick .d-date{
-    position:absolute; left:0; bottom:0; width:40px; height:1px;
-    opacity:0; pointer-events:none; border:0; padding:0; margin:0;
+    position:absolute; left:0; top:0; width:100%; height:100%;
+    opacity:0; border:0; padding:0; margin:0; background:transparent;
+    /* 透明なまま最前面のクリック対象にする。タッチ端末はこれを直接タップすれば
+       OS標準の日付ピッカーが開くため、showPicker() の対応状況に依存しない。 */
+    pointer-events:auto; z-index:2; cursor:pointer;
+    /* iOS で focus 時にページが拡大されるのを防ぐ（16px 未満だと拡大される） */
+    font-size:16px; -webkit-appearance:none; appearance:none;
   }
+  /* ボタンは見た目のみ。ポインタ操作は上に重ねた日付入力が受ける
+     （キーボード操作の click は pointer-events の影響を受けないので従来どおり動く）。 */
+  .dpick .d-btn{pointer-events:none}
   .wareki{font-size:11px; color:var(--muted); margin-top:6px; min-height:17px; letter-spacing:.03em}
   .wareki.bad{color:var(--err)}
   input:focus,select:focus{outline:none; border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-soft)}
@@ -196,6 +204,8 @@
     /* 日付欄は横幅いっぱいに */
     .dates{gap:15px}
     .dfield{min-width:0; width:100%}
+    /* iOS は 16px 未満の入力欄に focus するとページを拡大するため 16px にする */
+    .drow input[type=text],input.money{font-size:16px}
     .drow input[type=text]{flex:1 1 auto; width:auto; min-width:0}
     .optrow .note{margin-left:0}
     #oneYearBox{margin-left:0 !important}
@@ -704,14 +714,20 @@ function wireDateField(el){
     const p=dat.value.split('-');
     txt.value=fmt(mkDate(+p[0],+p[1],+p[2])); show(); calc();
   });
-  const btn=el.querySelector('.d-btn');
-  if(btn) btn.addEventListener('click',()=>{
+  // マウス環境では、透明な日付入力をクリックしただけではピッカーが開かない
+  // ブラウザがあるため showPicker() で明示的に開く。タッチ環境では OS 標準の
+  // ピッカーが自前で開くので呼ばない（判定はクリックのたびに行う）。
+  const openPicker=()=>{
     try{
-      if(typeof dat.showPicker==='function'){ dat.showPicker(); return; }
+      if(window.matchMedia && window.matchMedia('(pointer:coarse)').matches) return;
+      if(typeof dat.showPicker==='function') dat.showPicker();
     }catch(e){}
-    // showPicker 未対応ブラウザ向けフォールバック（テキスト欄への直接入力は常に使える）
-    dat.style.pointerEvents='auto'; dat.style.height='34px'; dat.style.opacity='0.01';
-    dat.focus(); dat.click();
+  };
+  dat.addEventListener('click',openPicker);
+  const btn=el.querySelector('.d-btn');
+  if(btn) btn.addEventListener('click',()=>{           // キーボード操作（Tab→Enter）用
+    try{ if(typeof dat.showPicker==='function'){ dat.showPicker(); return; } }catch(e){}
+    dat.focus();
   });
   el._get=()=>el._date||null;
   el._raw=()=>txt.value.trim();
