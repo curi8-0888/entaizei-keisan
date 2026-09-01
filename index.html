@@ -165,7 +165,8 @@
   .usedrates td:first-child{text-align:left; white-space:nowrap}
 
   .src{font-size:11.5px; line-height:2}
-  .src a{color:var(--accent); word-break:break-all}
+  .src a{color:var(--accent); word-break:break-all; overflow-wrap:anywhere}
+  .src dd{overflow-wrap:anywhere}
   .src dt{font-weight:700; margin-top:14px; color:var(--ink); letter-spacing:.04em}
   .src dd{margin:0 0 0 1.1em}
   .src .u{color:var(--muted); font-size:10.5px; line-height:1.85}
@@ -177,6 +178,92 @@
   .notes li{margin-bottom:4px}
   .disc{margin-top:22px; padding:16px 20px; background:#f3f0ea; border-left:2px solid var(--accent);
     font-size:11.5px; color:#57514a; line-height:1.9}
+
+
+  /* ================= スマートフォン ================= */
+  @media (max-width:760px){
+    body{padding:20px 13px 60px; font-size:13.5px}
+    .wrap{max-width:100%}
+    header.top{margin-bottom:20px; padding-bottom:15px; gap:12px}
+    h1{font-size:20px; letter-spacing:.06em}
+    .sub{font-size:11px; margin-top:7px}
+    .privacy{font-size:10px; padding:6px 10px; text-align:left}
+
+    .card{padding:17px 15px 19px; margin-bottom:14px}
+    .card > h2{font-size:14.5px; letter-spacing:.08em; margin-bottom:15px; padding-bottom:9px}
+    .card > h2 .hint{font-size:10px; text-align:left}
+
+    /* 日付欄は横幅いっぱいに */
+    .dates{gap:15px}
+    .dfield{min-width:0; width:100%}
+    .drow input[type=text]{flex:1 1 auto; width:auto; min-width:0}
+    .optrow .note{margin-left:0}
+    #oneYearBox{margin-left:0 !important}
+
+    .keydiff{padding:14px 15px; margin-bottom:14px}
+    .keydiff > b{font-size:13.5px}
+    .keydiff .kdbox{flex:1 1 100%; padding:11px 13px}
+
+    /* ---- 税目テーブル：行ごとのカード表示に組み替える ---- */
+    table.main thead{display:none}
+    table.main, table.main tbody, table.main tr, table.main td{display:block; width:100%}
+    table.main tr[data-row]{
+      border:1px solid var(--line); border-radius:3px; background:#fff;
+      padding:12px 14px 10px; margin-bottom:11px;
+    }
+    table.main tr[data-row] > td{
+      border:none; padding:6px 0; text-align:right;
+      display:flex; justify-content:space-between; align-items:center; gap:12px;
+    }
+    table.main tr[data-row] > td:first-child{
+      display:block; text-align:left; font-weight:700; font-size:14px; color:var(--accent);
+      border-bottom:1px solid var(--line2); padding:0 0 8px; margin-bottom:4px;
+    }
+    table.main tr[data-row] > td.kind{justify-content:flex-start; gap:9px; padding-top:2px}
+    table.main tr[data-row] > td.kind div{margin:0 !important}
+    table.main td[data-l]::before{
+      content:attr(data-l); flex:0 0 auto; text-align:left;
+      font-family:var(--sans); font-size:10.5px; font-weight:400;
+      color:var(--muted); letter-spacing:.05em;
+    }
+    table.main td.result{font-size:16px}
+    table.main input.money{width:145px}
+    table.main tr[data-row] > td.noprint{padding:8px 0 0; border-top:1px solid var(--line2); margin-top:4px}
+    .ovbtn{width:100%; padding:7px 10px; font-size:11px}
+
+    table.main tr.total{
+      background:var(--accent-soft); border:1px solid var(--accent); border-radius:3px;
+      padding:12px 14px; margin-top:4px;
+    }
+    table.main tr.total > td{border:none; padding:5px 0; display:flex; justify-content:space-between; gap:12px}
+    table.main tr.total > td:empty{display:none}
+    table.main tr.total > td:first-child{
+      display:block; text-align:left; font-size:13.5px; color:var(--accent);
+      border-bottom:1px solid var(--line); padding-bottom:7px; margin-bottom:3px;
+    }
+    table.main tr.ovrow > td{
+      background:#f5f2ec; border:1px solid var(--line); border-radius:3px;
+      padding:13px 14px 15px; margin:-4px 0 11px;
+    }
+    tr.ovrow .dfield{min-width:0; width:100%}
+
+    /* ---- 内訳 ---- */
+    .bk > .h{font-size:11.5px; padding:9px 13px; gap:4px}
+    .bk > .h .r{font-size:10.5px}
+    table.bkt th,table.bkt td{padding:7px 11px; font-size:11px}
+    table.bkt td:first-child{white-space:normal}
+
+    /* ---- 横に広い表は、はみ出さずスクロールさせる ---- */
+    details.rates,.usedrates{overflow-x:auto; -webkit-overflow-scrolling:touch}
+    .usedrates table,table.rt{min-width:340px}
+
+    .btn{width:100%; text-align:center}
+    .bar{gap:9px}
+    .msg{padding:11px 13px; font-size:11.5px}
+    .notes,.src{font-size:11px}
+    .src dd{margin-left:0}
+    .disc{padding:14px 15px}
+  }
 
   @media print{
     body{background:#fff; padding:0; font-size:11px}
@@ -648,12 +735,12 @@ function build(){
       +'<td>'+t.name+(t.memo?'<div style="font-size:10.5px;color:var(--muted)">'+t.memo+'</div>':'')+'</td>'
       +'<td class="kind"><span class="tag '+t.kind+'">'+(t.kind==='n'?'延滞税':'延滞金')+'</span>'
         +'<div style="font-size:10px;color:var(--muted);margin-top:2px">低率 '+(t.kind==='n'?'2か月':'1か月')+'</div></td>'
-      +'<td><input class="money" data-money="'+t.id+'" inputmode="numeric" placeholder="0"></td>'
-      +'<td class="num" data-c="base">–</td>'
-      +'<td class="num" data-c="days">–</td>'
-      +'<td class="num" data-c="low">–</td>'
-      +'<td class="num" data-c="high">–</td>'
-      +'<td class="num result" data-c="amt">–</td>'
+      +'<td data-l="本税"><input class="money" data-money="'+t.id+'" inputmode="numeric" placeholder="0"></td>'
+      +'<td class="num" data-l="計算基礎"   data-c="base">–</td>'
+      +'<td class="num" data-l="対象日数"   data-c="days">–</td>'
+      +'<td class="num" data-l="低率期間分" data-c="low">–</td>'
+      +'<td class="num" data-l="高率期間分" data-c="high">–</td>'
+      +'<td class="num result" data-l="'+(t.kind==='n'?'延滞税':'延滞金')+'" data-c="amt">–</td>'
       +'<td class="noprint" style="text-align:center"><button class="ovbtn" data-ov="'+t.id+'">個別</button></td>'
       +'</tr>'
       +'<tr class="ovrow" data-ovrow="'+t.id+'" style="display:none"><td colspan="9">'
@@ -666,9 +753,9 @@ function build(){
       +'</td></tr>';
   });
   h+='<tr class="total"><td>合計</td><td></td>'
-    +'<td class="num" data-t="prin">–</td><td></td><td></td>'
-    +'<td class="num" data-t="low">–</td><td class="num" data-t="high">–</td>'
-    +'<td class="num result" data-t="amt">–</td><td class="noprint"></td></tr>';
+    +'<td class="num" data-l="本税 合計" data-t="prin">–</td><td></td><td></td>'
+    +'<td class="num" data-l="低率期間分" data-t="low">–</td><td class="num" data-l="高率期間分" data-t="high">–</td>'
+    +'<td class="num result" data-l="延滞税・延滞金 合計" data-t="amt">–</td><td class="noprint"></td></tr>';
   document.getElementById('taxBody').innerHTML=h;
 
   document.querySelectorAll('.dfield').forEach(wireDateField);
