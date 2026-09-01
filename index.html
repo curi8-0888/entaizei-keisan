@@ -1,0 +1,991 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>延滞税・延滞金 計算ツール</title>
+<style>
+  :root{
+    --bg:#eeebe5; --card:#fbfaf7; --ink:#332f29; --muted:#8c857a;
+    --line:#dcd6cb; --line2:#ebe8e2;
+    --accent:#6e6555; --accent-soft:#e7e2d8;
+    --natl:#5b5445; --local:#8a7253;
+    --warn:#8a6a34; --warn-bg:#f7f1e3;
+    --err:#95514a; --err-bg:#f6efed;
+    --ok:#5e7257;  --ok-bg:#eff2ed;
+    --serif:"Yu Mincho","YuMincho","Hiragino Mincho ProN","Noto Serif JP",serif;
+    --sans:"Yu Gothic","YuGothic","Hiragino Kaku Gothic ProN","Meiryo",sans-serif;
+    --mono:Consolas,"SF Mono","Courier New",monospace;
+    --shadow:0 1px 1px rgba(70,60,45,.03), 0 10px 28px rgba(70,60,45,.055);
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; padding:38px 22px 90px;
+    background:var(--bg); color:var(--ink);
+    font-family:var(--sans);
+    font-size:14px; line-height:1.75; letter-spacing:.01em;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1150px; margin:0 auto}
+
+  header.top{display:flex; align-items:flex-end; justify-content:space-between; gap:18px; flex-wrap:wrap;
+    margin-bottom:30px; padding-bottom:20px; border-bottom:1px solid var(--line)}
+  h1{font-family:var(--serif); font-size:27px; font-weight:400; margin:0; letter-spacing:.12em; color:var(--accent)}
+  .sub{color:var(--muted); font-size:12px; margin-top:9px; letter-spacing:.03em}
+  .privacy{font-size:10.5px; line-height:1.6; color:var(--ok); border:1px solid #c3cebe; background:var(--ok-bg);
+    padding:7px 13px; border-radius:2px; text-align:center; letter-spacing:.02em}
+
+  .card{background:var(--card); border:1px solid var(--line); border-radius:3px;
+    padding:24px 28px 26px; margin-bottom:20px; box-shadow:var(--shadow)}
+  .card > h2{font-family:var(--serif); font-size:16px; font-weight:400; margin:0 0 20px; padding-bottom:11px;
+    border-bottom:1px solid var(--accent); color:var(--accent); letter-spacing:.14em;
+    display:flex; justify-content:space-between; align-items:baseline; gap:8px 20px; flex-wrap:wrap}
+  .card > h2 .hint{font-family:var(--sans); font-weight:400; font-size:11px; color:var(--muted); letter-spacing:.02em; text-align:right}
+
+  /* ---- date fields ---- */
+  .dates{display:flex; gap:26px; flex-wrap:wrap}
+  .dfield{min-width:250px}
+  .dfield > label{display:block; font-size:11.5px; font-weight:700; margin-bottom:7px; letter-spacing:.06em; color:var(--accent)}
+  .dfield > label .opt{font-weight:400; color:var(--muted); font-size:10.5px; letter-spacing:0}
+  .drow{display:flex; gap:7px}
+  .drow input[type=text]{
+    width:134px; padding:8px 10px; font-size:14px; font-family:inherit; letter-spacing:.02em;
+    border:1px solid var(--line); border-radius:2px; background:#fff; color:var(--ink);
+  }
+  .dpick{position:relative; width:40px; flex:0 0 40px}
+  .dpick .d-btn{
+    width:40px; height:100%; min-height:36px; padding:0; cursor:pointer;
+    border:1px solid var(--line); border-radius:2px; background:#fff;
+    font-size:15px; line-height:1; font-family:inherit; transition:background .15s;
+  }
+  .dpick .d-btn:hover{background:var(--accent-soft)}
+  .dpick .d-btn:focus-visible{outline:2px solid var(--accent)}
+  /* ネイティブの日付入力は視覚的に隠し、ボタンから showPicker() で呼び出す。
+     WebKit 専用の擬似要素に依存しないので Firefox / Safari でも同じ見た目になる。 */
+  .dpick .d-date{
+    position:absolute; left:0; bottom:0; width:40px; height:1px;
+    opacity:0; pointer-events:none; border:0; padding:0; margin:0;
+  }
+  .wareki{font-size:11px; color:var(--muted); margin-top:6px; min-height:17px; letter-spacing:.03em}
+  .wareki.bad{color:var(--err)}
+  input:focus,select:focus{outline:none; border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-soft)}
+
+  .keydiff{background:var(--card); border:1px solid var(--line); border-left:2px solid var(--accent);
+    border-radius:3px; padding:18px 22px; margin-bottom:20px; font-size:12.5px; box-shadow:var(--shadow)}
+  .keydiff > b{font-family:var(--serif); font-weight:400; font-size:14.5px; color:var(--accent); letter-spacing:.1em}
+  .keydiff .kd{display:flex; gap:14px; flex-wrap:wrap; margin:14px 0 10px}
+  .keydiff .kdbox{flex:1 1 300px; background:#fff; border:1px solid var(--line); border-radius:2px; padding:13px 16px; line-height:1.85}
+  .keydiff .kdbox.n{border-top:2px solid var(--natl)}
+  .keydiff .kdbox.l{border-top:2px solid var(--local)}
+  .keydiff .kdbox .tag{margin-right:8px}
+  .keydiff .s{font-size:11px; color:var(--muted); line-height:1.8}
+
+  .optrow{margin-top:20px; padding-top:16px; border-top:1px solid var(--line2)}
+  .optrow label{display:flex; gap:9px; align-items:flex-start; cursor:pointer}
+  .optrow input[type=checkbox]{margin-top:5px; accent-color:var(--accent)}
+  .optrow .note{font-size:11px; color:var(--muted); margin:6px 0 0 26px; line-height:1.8}
+
+  /* ---- main table ---- */
+  table.main{width:100%; border-collapse:collapse; font-size:13px}
+  table.main th, table.main td{border-bottom:1px solid var(--line2); padding:11px 10px; text-align:right; vertical-align:middle}
+  table.main th{background:transparent; font-size:10.5px; font-weight:700; color:var(--muted); text-align:right;
+    border-bottom:1px solid var(--accent); white-space:nowrap; letter-spacing:.08em; padding-bottom:8px}
+  table.main th:first-child, table.main td:first-child{text-align:left}
+  table.main td.kind{text-align:center}
+  .num{font-variant-numeric:tabular-nums; font-family:var(--mono); letter-spacing:0}
+  .tag{display:inline-block; font-size:10px; padding:2px 8px; border-radius:2px; border:1px solid currentColor;
+    white-space:nowrap; letter-spacing:.06em}
+  .tag.n{color:var(--natl)} .tag.l{color:var(--local)}
+  input.money{
+    width:122px; padding:7px 9px; text-align:right; border:1px solid var(--line); border-radius:2px;
+    font-family:var(--mono); font-size:13.5px; background:#fff; color:var(--ink);
+  }
+  tr.total td{border-top:1px solid var(--accent); border-bottom:none; font-weight:700; background:var(--accent-soft);
+    padding-top:14px; padding-bottom:14px}
+  td.result{font-weight:700; font-size:15px}
+  td.zero{color:var(--muted); font-weight:400}
+  .ovbtn{
+    font-size:10.5px; padding:4px 10px; border:1px solid var(--line); background:#fff; border-radius:2px;
+    cursor:pointer; color:var(--muted); font-family:inherit; white-space:nowrap; letter-spacing:.04em; transition:all .15s;
+  }
+  .ovbtn:hover{background:var(--accent-soft); color:var(--accent)}
+  .ovbtn.on{background:var(--accent); color:#fbfaf7; border-color:var(--accent)}
+  tr.ovrow > td{background:#f5f2ec; padding:16px 10px 18px 24px; border-bottom:1px solid var(--line2)}
+  tr.ovrow .dates{gap:20px}
+  tr.ovrow .dfield{min-width:210px}
+  .ovhead{font-size:11px; color:var(--muted); margin-bottom:11px; letter-spacing:.05em}
+
+  /* ---- breakdown ---- */
+  .bk{border:1px solid var(--line); border-radius:3px; margin-bottom:14px; overflow:hidden; background:#fff}
+  .bk > .h{background:var(--accent-soft); padding:10px 16px; font-size:12.5px; font-weight:700;
+    display:flex; justify-content:space-between; gap:14px; flex-wrap:wrap; color:var(--accent); letter-spacing:.04em}
+  .bk > .h .r{font-weight:400; color:var(--muted); font-size:11px; letter-spacing:.02em}
+  table.bkt{width:100%; border-collapse:collapse; font-size:12px}
+  table.bkt th,table.bkt td{padding:8px 16px; border-bottom:1px solid var(--line2); text-align:right}
+  table.bkt th{font-size:10.5px; color:var(--muted); font-weight:400; background:#faf8f5; letter-spacing:.05em}
+  table.bkt th:first-child,table.bkt td:first-child{text-align:left}
+  table.bkt tr.sumrow td{border-top:1px solid var(--line); font-weight:700; background:#faf8f5}
+  table.bkt tr:last-child td{border-bottom:none}
+  .excl{background:var(--warn-bg); color:var(--warn)}
+
+  /* ---- rates ---- */
+  details.rates > summary{cursor:pointer; font-family:var(--serif); font-size:16px; color:var(--accent); font-weight:400;
+    padding-bottom:11px; border-bottom:1px solid var(--accent); letter-spacing:.14em}
+  details.rates > summary::marker{color:var(--accent)}
+  table.rt{border-collapse:collapse; font-size:12.5px; margin-top:16px}
+  table.rt th,table.rt td{border:1px solid var(--line); padding:6px 11px; text-align:right}
+  table.rt th{background:var(--accent-soft); font-size:10.5px; font-weight:700; color:var(--accent); text-align:center; letter-spacing:.05em}
+  table.rt td{background:#fff}
+  table.rt td:first-child{text-align:left; white-space:nowrap}
+  table.rt input{width:64px; padding:3px 7px; text-align:right; border:1px solid transparent; border-radius:2px;
+    background:transparent; font-family:var(--mono); font-size:12.5px; color:var(--ink)}
+  table.rt input:hover{border-color:var(--line); background:#fff}
+  table.rt tr.chk td{background:var(--warn-bg)}
+  table.rt td.flag{text-align:left; font-size:10.5px; color:var(--warn); white-space:nowrap}
+
+  .btn{font-family:inherit; font-size:12px; padding:9px 20px; border-radius:2px; border:1px solid var(--line);
+    background:#fff; cursor:pointer; color:var(--ink); letter-spacing:.06em; transition:all .15s}
+  .btn:hover{background:var(--accent-soft); border-color:var(--accent)}
+  .btn.p{background:var(--accent); color:#fbfaf7; border-color:var(--accent)}
+  .btn.p:hover{background:#5c5446}
+  .bar{display:flex; gap:12px; flex-wrap:wrap; align-items:center; margin-top:20px}
+
+  .msg{border-radius:2px; padding:12px 16px; font-size:12px; margin-bottom:14px; line-height:1.8}
+  .msg.w{background:var(--warn-bg); border:1px solid #ddc9a0; color:var(--warn)}
+  .msg.e{background:var(--err-bg); border:1px solid #ddbcb6; color:var(--err)}
+  .msg.ok{background:var(--ok-bg); border:1px solid #c3cebe; color:var(--ok)}
+  .msg b{display:block; margin-bottom:3px}
+
+  .usedrates{background:var(--accent-soft); border:1px solid var(--line); border-radius:3px; padding:14px 18px;
+    margin:0 0 16px; font-size:12px}
+  .usedrates b{font-family:var(--serif); font-weight:400; font-size:14px; color:var(--accent); letter-spacing:.1em}
+  .usedrates table{border-collapse:collapse; margin:10px 0 8px; font-size:12px}
+  .usedrates th,.usedrates td{border:1px solid var(--line); padding:5px 14px; text-align:right; background:#fff}
+  .usedrates th{background:#f0ece3; font-size:10.5px; font-weight:700; text-align:center; color:var(--accent); letter-spacing:.04em}
+  .usedrates td:first-child{text-align:left; white-space:nowrap}
+
+  .src{font-size:11.5px; line-height:2}
+  .src a{color:var(--accent); word-break:break-all}
+  .src dt{font-weight:700; margin-top:14px; color:var(--ink); letter-spacing:.04em}
+  .src dd{margin:0 0 0 1.1em}
+  .src .u{color:var(--muted); font-size:10.5px; line-height:1.85}
+
+  .notes{font-size:11.5px; color:#57514a; line-height:1.95}
+  .notes h3{font-family:var(--serif); font-size:13.5px; font-weight:400; margin:22px 0 8px; color:var(--accent); letter-spacing:.1em}
+  .notes h3:first-child{margin-top:0}
+  .notes ul{margin:0; padding-left:1.4em}
+  .notes li{margin-bottom:4px}
+  .disc{margin-top:22px; padding:16px 20px; background:#f3f0ea; border-left:2px solid var(--accent);
+    font-size:11.5px; color:#57514a; line-height:1.9}
+
+  @media print{
+    body{background:#fff; padding:0; font-size:11px}
+    .card{border:none; padding:0 0 12px; margin-bottom:12px; border-bottom:1px solid var(--line); border-radius:0; box-shadow:none}
+    .keydiff{box-shadow:none}
+    .noprint,.ovbtn,.bar{display:none !important}
+    details.rates{display:none}
+    tr.ovrow{display:none}
+    input{border:none !important; background:transparent !important; padding:0 !important}
+    .dpick{display:none}
+    header.top{margin-bottom:14px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="top">
+  <div>
+    <h1>延滞税・延滞金 計算ツール</h1>
+    <div class="sub">法人税／地方法人税／消費税（延滞税・国税）　法人都道府県民税／法人市町村民税（延滞金・地方税）　<span id="today"></span></div>
+  </div>
+  <div class="privacy">入力した内容はブラウザ内で処理され、<br>外部に送信されません</div>
+</header>
+
+<div id="alerts"></div>
+
+<!-- ========== 共通条件 ========== -->
+<div class="card">
+  <h2>共通条件<span class="hint">直接入力（2026/5/31・20260531・R8.5.31・令和8年5月31日）／📅からカレンダー選択</span></h2>
+
+  <div class="dates" id="commonDates"></div>
+
+  <div class="optrow">
+    <label>
+      <input type="checkbox" id="oneYear">
+      <span><b>1年ルール（除算期間）を適用する</b>　— 期限内申告後の修正申告で、重加算税が課されない場合</span>
+    </label>
+    <div class="note">
+      下の起算日から1年を経過する日の翌日から「納期限（修正申告書を提出した日／更正通知書を発した日）」までの期間を、計算期間から除外します。<br>
+      適用には「納期限」が起算日の1年後より後であることが必要です。<b>重加算税が課される場合（偽りその他不正の行為）は適用できません。</b>
+    </div>
+    <div id="oneYearBox" style="display:none; margin:12px 0 0 24px">
+      <div class="dates" id="oneYearDates"></div>
+      <div class="note" style="margin-left:0">
+        <b>期限内申告後</b>の修正申告・更正 → 起算日は<b>法定納期限（法定申告期限）</b>。空欄のままで構いません。<br>
+        <b>期限後申告後</b>の修正申告・更正 → 起算日は<b>その期限後申告書を提出した日</b>。ここに入力してください。
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ========== 税目 ========== -->
+<div class="card">
+  <h2>税目別 入力・計算結果<span class="hint">日付が税目ごとに異なる場合は［個別］から上書き</span></h2>
+  <table class="main">
+    <thead>
+      <tr>
+        <th style="width:150px">税目</th>
+        <th style="width:76px">区分</th>
+        <th style="width:132px">本税</th>
+        <th style="width:112px">計算基礎<br><span style="font-weight:400">（端数切捨後）</span></th>
+        <th style="width:88px">対象日数</th>
+        <th style="width:116px">低率期間分</th>
+        <th style="width:116px">高率期間分</th>
+        <th style="width:130px">延滞税／延滞金</th>
+        <th style="width:64px" class="noprint"></th>
+      </tr>
+    </thead>
+    <tbody id="taxBody"></tbody>
+  </table>
+  <div class="bar noprint">
+    <button class="btn p" id="btnPrint">印刷 / PDF保存</button>
+    <button class="btn" id="btnCopy">結果をコピー（Excel貼付用）</button>
+    <button class="btn" id="btnClear">入力をクリア</button>
+    <span id="copyMsg" style="font-size:12px;color:var(--ok)"></span>
+  </div>
+</div>
+
+<!-- ========== 内訳 ========== -->
+<div class="card">
+  <h2>計算内訳<span class="hint">期間区分・適用割合・日数</span></h2>
+  <div id="breakdown"></div>
+</div>
+
+<!-- ========== 国税と地方税の違い ========== -->
+<div class="keydiff">
+  <b>国税と地方税では低率が適用される期間の長さが違います。</b>
+  <div class="kd">
+    <div class="kdbox n"><span class="tag n">延滞税（国税）</span>法人税・地方法人税・消費税<br>
+      低率＝納期限の翌日から<b>2か月</b>を経過する日まで<br><span class="s">→ その翌日以後が高率</span></div>
+    <div class="kdbox l"><span class="tag l">延滞金（地方税）</span>法人都道府県民税・法人市町村民税<br>
+      低率＝納期限の翌日から<b>1か月</b>を経過する日まで<br><span class="s">→ 国税より高率期間が1か月長い</span></div>
+  </div>
+  <div class="s">起算日はいずれも<b>法定納期限の翌日</b>、末日は<b>納付日</b>（両端を含む）。
+    計算基礎の切捨単位も<b>国税1万円／地方税1,000円</b>と異なり、さらに<b>地方税は基礎税額が2,000円未満なら延滞金は生じません</b>（地方税法20条の4の2⑤）。</div>
+</div>
+
+<!-- ========== 税率 ========== -->
+<div class="card noprint">
+  <details class="rates" id="ratesBox">
+    <summary>適用割合テーブル（編集可）</summary>
+    <div class="msg ok" style="margin-top:14px">
+      <b>初期値は令和8年分まで一次情報で確認済み（確認日：2026年9月1日）。</b>
+      国税庁「延滞税の割合」・総務省「加算金、延滞金、還付加算金」に基づき、<b>北海道「道税の延滞金」・札幌市「延滞金」の公表値とも一致を確認済み</b>。出典URLはページ下部「根拠・出典」を参照。
+    </div>
+    <div class="msg w">
+      <b>令和9年（2027年）以降の割合はまだ告示されていません。</b>
+      平均貸付割合は財務大臣が前年11月30日までに告示します。告示後は［年を追加］で行を作り、割合を入力してください（ブラウザに自動保存されます）。
+    </div>
+    <p class="notes" style="margin:0 0 4px">
+      延滞税（国税）と延滞金（地方税）は同一の特例基準割合に基づくため、<b>割合の数値そのものは共通</b>です。
+      異なるのは<b>低率が適用される期間の長さ</b>（国税＝納期限の翌日から2か月、地方税＝納期限の翌日から1か月）と、計算基礎の切捨単位（国税1万円／地方税1,000円）です。<br>
+      参考：令和8年の平均貸付割合 0.8%（令和7年 0.4%）→ 延滞（税・金）特例基準割合 1.8%（同 1.4%）→ 低率＝＋1%＝2.8%（同 2.4%）、高率＝＋7.3%＝9.1%（同 8.7%）。
+    </p>
+    <table class="rt" id="rateTable"></table>
+    <div class="bar">
+      <button class="btn" id="btnAddYear">年を追加</button>
+      <button class="btn" id="btnResetRates">初期値に戻す</button>
+    </div>
+  </details>
+</div>
+
+<!-- ========== 注記 ========== -->
+<div class="card">
+  <h2>計算方法・注記</h2>
+
+  <div class="usedrates" id="usedRates"></div>
+
+  <div class="notes">
+    <h3>適用する割合の算定式（根拠：租税特別措置法94条／地方税法附則3条の2）</h3>
+    <ul>
+      <li><b>平均貸付割合</b>＝前々年9月から前年8月までの国内銀行の新規の短期貸出約定平均金利の平均として、財務大臣が前年11月30日までに告示する割合（措法93条2項）。</li>
+      <li><b>延滞税特例基準割合／延滞金特例基準割合</b>＝平均貸付割合＋年1%。</li>
+      <li><b>低率</b>＝年7.3% と「特例基準割合＋年1%」のいずれか低い割合。</li>
+      <li><b>高率</b>＝年14.6% と「特例基準割合＋年7.3%」のいずれか低い割合。</li>
+      <li>延滞税（国税）と延滞金（地方税）は同一の特例基準割合に基づくため、<b>割合の数値は共通</b>です。</li>
+      <li>平成25年12月31日以前の期間は、高率が本則の<b>年14.6%固定</b>です。</li>
+    </ul>
+
+    <h3>計算期間 — 国税と地方税で異なる点</h3>
+    <ul>
+      <li>起算日は<b>法定納期限の翌日</b>、末日は<b>納付日（完納の日）</b>。両端を含む日数で計算します（国税・地方税共通）。</li>
+      <li><b>低率が適用される期間の長さが異なります。</b><b>国税（法人税・地方法人税・消費税）は納期限の翌日から2か月</b>、<b>地方税（法人都道府県民税・法人市町村民税）は納期限の翌日から1か月</b>を経過する日まで。それぞれその翌日以後が高率です。<br>
+      同じ法定納期限・同じ納付日でも、<b>地方税は国税より高率の期間が1か月長くなります。</b></li>
+      <li>「2か月／1か月を経過する日」は民法の期間計算により、<b>応当日の前日</b>（起算前日が月末の場合は応当月の末日）としています。</li>
+      <li><b>「納期限」に入れる日付</b>（低率／高率の切替判定に使う日。国税庁 No.9205 の定義）：
+        <ul style="margin-top:2px">
+          <li>期限内に申告された場合 … <b>法定納期限</b>（入力欄は空欄のままで可）</li>
+          <li>期限後申告または修正申告の場合 … <b>申告書を提出した日</b></li>
+          <li>更正・決定の場合 … <b>更正決定等通知書を発した日から1か月後の日</b></li>
+        </ul></li>
+      <li>割合は<b>暦年ごと</b>に区分して適用し、年をまたぐ期間は年ごとに分けて計算します。1年は<b>365日</b>（閏年も365日）です。</li>
+    </ul>
+    <h3>端数処理 — ここも国税と地方税で異なります</h3>
+    <ul>
+      <li><b>計算の基礎となる本税</b>
+        <ul style="margin-top:2px">
+          <li>国税：<b>1万円未満切捨</b>。全額が1万円未満のときも切捨（＝延滞税なし）。国税通則法118条3項</li>
+          <li>地方税：<b>1,000円未満切捨</b>。さらに<b>その全額が2,000円未満のときは切捨</b>（＝延滞金なし）。地方税法20条の4の2第5項</li>
+        </ul></li>
+      <li><b>期間区分ごとの金額</b>：割合が変わるごとに期間を区分し、区分ごとに「基礎税額 × 割合 × 日数 ÷ 365」を計算して<b>1円未満を切捨</b>ます（国税庁「延滞税の計算方法」の算式、北海道の計算例と同じ扱い）。</li>
+      <li><b>合計後</b>：各区分の合計額から<b>100円未満切捨</b>。その全額が<b>1,000円未満のときは全額切捨</b>（納付不要）。</li>
+      <li>端数処理は<b>税目ごと</b>に行い、合計欄はその合計です。</li>
+    </ul>
+    <h3>1年ルール（延滞税の計算期間の特例・除算期間）</h3>
+    <ul>
+      <li>期限内申告書が提出されていて、<b>法定申告期限後1年</b>を経過してから修正申告・更正があったとき … 起算日は<b>法定納期限</b>（既定）。</li>
+      <li>期限後申告書が提出されていて、<b>その申告書提出後1年</b>を経過してから修正申告・更正があったとき … 起算日欄に<b>期限後申告書を提出した日</b>を入力してください。</li>
+      <li>いずれも、起算日から1年を経過する日の翌日から「修正申告書を提出した日／更正通知書を発した日」（＝納期限欄）までを計算期間から除外します。</li>
+      <li><b>重加算税が課される場合（偽りその他不正の行為により国税を免れた場合等）は適用されません。</b></li>
+      <li>減額更正後にさらに修正申告・更正があった場合の特例（平成29年1月1日以後に法定納期限が到来する国税）には対応していません。</li>
+    </ul>
+
+    <h3>このツールが対応していないこと</h3>
+    <ul>
+      <li><b>分割納付・一部納付</b>（1税目につき1回払いを前提としています）。</li>
+      <li>納税の猶予・災害等による<b>免除・軽減</b>、換価の猶予期間中の2分の1免除。</li>
+      <li>減額更正後にさらに修正申告・更正があった場合の除算期間（上記）。</li>
+      <li>加算税（過少申告・無申告・重加算税）および地方税の不申告加算金の計算。</li>
+      <li>地方税の延滞金の起算日・除算期間について自治体独自の取扱いがある場合。<b>金額が大きい案件は必ず所轄庁に確認してください。</b></li>
+    </ul>
+    <div class="disc">
+      <b>免責事項</b><br>
+      本ツールは延滞税・延滞金の<b>概算を試算する</b>ものです。出力される金額は、入力値と「適用割合テーブル」の値に基づく推定額にすぎません。<br>
+      <b>実際の納付額は、所轄税務署・自治体が賦課決定通知書等により計算した金額によります。</b>本ツールの計算結果が実際の納付額と一致することを保証するものではありません。<br>
+      分割納付、納税の猶予・免除、加算税、更正・決定に伴う特例など、<b>対応していない論点があります</b>（上記「このツールが対応していないこと」を必ずご確認ください）。<br>
+      重要な判断にあたっては、税理士等の専門家および所轄官庁に必ずご確認ください。<b>本ツールの利用によって生じたいかなる損害についても、作成者は責任を負いません。</b>
+    </div>
+  </div>
+</div>
+
+<!-- ========== 根拠・出典 ========== -->
+<div class="card">
+  <h2>根拠・出典<span class="hint">最終確認日：2026年9月1日</span></h2>
+  <div class="src">
+    <dl style="margin:0">
+      <dt>延滞税（国税：法人税・地方法人税・消費税）の割合</dt>
+      <dd>国税庁「延滞税の割合」<br>
+        <a href="https://www.nta.go.jp/taxes/nozei/entaizei/keisan/entai_wariai.htm" target="_blank" rel="noopener">https://www.nta.go.jp/taxes/nozei/entaizei/keisan/entai_wariai.htm</a><br>
+        <span class="u">令和3年以降・平成26年〜令和2年・平成25年以前の3区分の年別割合、および延滞税特例基準割合の定義を確認。</span></dd>
+
+      <dt>延滞税の計算方法・端数処理の算式</dt>
+      <dd>国税庁「延滞税の計算方法」<br>
+        <a href="https://www.nta.go.jp/taxes/nozei/entaizei/keisan/entai.htm" target="_blank" rel="noopener">https://www.nta.go.jp/taxes/nozei/entaizei/keisan/entai.htm</a><br>
+        <span class="u">算式図により、期間区分ごとに「本税（1万円未満切捨）×割合×日数÷365」を<b>1円未満切捨</b>で算出し、合計額を<b>100円未満切捨</b>とすることを確認。納期限の3類型・除算期間の2類型も同ページで確認。</span></dd>
+
+      <dt>延滞税の概要・除算期間（1年ルール）</dt>
+      <dd>国税庁 タックスアンサー No.9205「延滞税について」<br>
+        <a href="https://www.nta.go.jp/taxes/shiraberu/taxanswer/osirase/9205.htm" target="_blank" rel="noopener">https://www.nta.go.jp/taxes/shiraberu/taxanswer/osirase/9205.htm</a><br>
+        <span class="u">根拠条文：国税通則法60条・61条・118条・119条、租税特別措置法94条。</span></dd>
+
+      <dt>延滞金（地方税：法人都道府県民税・法人市町村民税）の割合</dt>
+      <dd>総務省「加算金、延滞金、還付加算金」<br>
+        <a href="https://www.soumu.go.jp/main_sosiki/jichi_zeisei/czaisei/czaisei_seido/149767_30.html" target="_blank" rel="noopener">https://www.soumu.go.jp/main_sosiki/jichi_zeisei/czaisei/czaisei_seido/149767_30.html</a><br>
+        <span class="u">延滞金特例基準割合＝平均貸付割合＋1%、平均貸付割合の定義（前々年9月〜前年8月の国内銀行 貸出約定平均金利（新規・短期）の平均）を確認。根拠条文：地方税法64条・65条・附則3条の2。</span></dd>
+
+      <dt>地方税の延滞金 ― 割合・端数処理・計算例（北海道による公表）</dt>
+      <dd>北海道 総務部財政局税務課「道税の延滞金」<br>
+        <a href="https://www.pref.hokkaido.lg.jp/sm/zim/noufu/noufu401.html" target="_blank" rel="noopener">https://www.pref.hokkaido.lg.jp/sm/zim/noufu/noufu401.html</a><br>
+        <span class="u">令和8年1月1日以降 1か月以内2.8%／経過後9.1%、令和4年〜令和7年 2.4%／8.7%、令和3年 2.5%／8.8% を確認。あわせて「基礎税額に1,000円未満の端数は切捨、<b>その税額が2,000円未満のときは延滞金はかからない</b>」「算出額の1円未満切捨」「延滞金額の100円未満切捨・1,000円未満は全額切捨」を確認。掲載の計算例（税額45,000円・納期限R8.6.1・納付R8.10.31 → 103＋1,368＝1,471 → 1,400円）と本ツールの算出方法が一致することを確認済み。</span></dd>
+
+      <dt>地方税の延滞金 ― 年別割合（札幌市による公表）</dt>
+      <dd>札幌市「延滞金」<br>
+        <a href="https://www.city.sapporo.jp/ncms/citytax/osameru/entaikin.html" target="_blank" rel="noopener">https://www.city.sapporo.jp/ncms/citytax/osameru/entaikin.html</a><br>
+        <span class="u">平成26年〜令和8年の各年の割合（令和8年 2.8%／9.1%、令和7年 2.4%／8.7%、平成26年 2.9%／9.2% ほか）および延滞金特例基準割合（令和8年 1.8%）を確認。いずれも本ツールの割合テーブルと一致。</span></dd>
+
+      <dt>地方税の割合・平均貸付割合（他自治体による相互確認）</dt>
+      <dd>上越市「市税等の延滞金の割合（令和8年1月1日以降）」<br>
+        <a href="https://www.city.joetsu.niigata.jp/soshiki/shuunou/sizeienntai.html" target="_blank" rel="noopener">https://www.city.joetsu.niigata.jp/soshiki/shuunou/sizeienntai.html</a><br>
+        <span class="u">令和8年：平均貸付割合0.8%／特例基準割合1.8%／1か月以内2.8%／経過後9.1%、令和7年：0.4%／1.4%／2.4%／8.7% を確認。</span></dd>
+      <dd style="margin-top:5px">三郷市「令和8年中における延滞金・還付加算金の割合について」<br>
+        <a href="https://www.city.misato.lg.jp/soshiki/zaimu/shuno/3/3535.html" target="_blank" rel="noopener">https://www.city.misato.lg.jp/soshiki/zaimu/shuno/3/3535.html</a><br>
+        <span class="u">令和8年の割合（2.8%／9.1%）を別自治体で相互確認。</span></dd>
+    </dl>
+
+    <div class="disc" style="margin-top:14px">
+      <b>地方税（法人都道府県民税・法人市町村民税）の割合について。</b>延滞金の割合は総務省が示す全国共通の値で、北海道および札幌市の公表値と一致することを確認済みです（令和8年 2.8%／9.1%）。
+      ただし<b>ご自身が申告する都道府県・市区町村の公表値を必ずご確認ください。</b>
+      また、延滞金の起算日・除算期間の取扱いに自治体独自の運用がある場合があります。
+    </div>
+  </div>
+</div>
+
+</div>
+
+<script>
+"use strict";
+
+/* ============================================================
+   適用割合の初期値
+   low  … 低率（国税：納期限翌日から2月以内 ／ 地方税：1月以内）
+   high … 高率（上記期間経過後）
+   check… 要確認フラグ
+   ============================================================ */
+const DEFAULT_RATES = [
+  {y:2010, low:4.3, high:14.6},
+  {y:2011, low:4.3, high:14.6},
+  {y:2012, low:4.3, high:14.6},
+  {y:2013, low:4.3, high:14.6},
+  {y:2014, low:2.9, high:9.2},
+  {y:2015, low:2.8, high:9.1},
+  {y:2016, low:2.8, high:9.1},
+  {y:2017, low:2.7, high:9.0},
+  {y:2018, low:2.6, high:8.9},
+  {y:2019, low:2.6, high:8.9},
+  {y:2020, low:2.6, high:8.9},
+  {y:2021, low:2.5, high:8.8},
+  {y:2022, low:2.4, high:8.7},
+  {y:2023, low:2.4, high:8.7},
+  {y:2024, low:2.4, high:8.7},
+  {y:2025, low:2.4, high:8.7},
+  {y:2026, low:2.8, high:9.1}
+];
+const RATE_ASOF = '2026年9月1日';   // 一次情報を確認した日
+const RATE_LAST = 2026;             // 告示済みの最終年（これより後は未告示）
+
+const TAXES = [
+  {id:'houjin',  name:'法人税',      kind:'n'},
+  {id:'chihou',  name:'地方法人税',  kind:'n'},
+  {id:'shohi',   name:'消費税',      kind:'n', memo:'地方消費税を含む'},
+  {id:'domin',   name:'法人都道府県民税', kind:'l'},
+  {id:'shimin',  name:'法人市町村民税',   kind:'l'}
+];
+
+const LS_KEY = 'entaizei_rates_v2';
+let rates = loadRates();
+
+/* ===================== 日付ユーティリティ ===================== */
+function ymd(d){return d.getFullYear()*10000 + (d.getMonth()+1)*100 + d.getDate();}
+function mkDate(y,m,d){const t=new Date(y,m-1,d); t.setHours(0,0,0,0); return t;}
+function fmt(d){
+  if(!d) return '';
+  const p=n=>String(n).padStart(2,'0');
+  return d.getFullYear()+'/'+p(d.getMonth()+1)+'/'+p(d.getDate());
+}
+function fmtISO(d){
+  if(!d) return '';
+  const p=n=>String(n).padStart(2,'0');
+  return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate());
+}
+function wareki(d){
+  if(!d) return '';
+  const v=ymd(d);
+  let e,n;
+  if(v>=20190501){e='令和'; n=d.getFullYear()-2018;}
+  else if(v>=19890108){e='平成'; n=d.getFullYear()-1988;}
+  else if(v>=19261225){e='昭和'; n=d.getFullYear()-1925;}
+  else return fmt(d);
+  const w=['日','月','火','水','木','金','土'][d.getDay()];
+  return e+(n===1?'元':n)+'年'+(d.getMonth()+1)+'月'+d.getDate()+'日（'+w+'）';
+}
+const ERA={'令和':2018,'令':2018,'R':2018,'r':2018,'平成':1988,'平':1988,'H':1988,'h':1988,'昭和':1925,'昭':1925,'S':1925,'s':1925};
+
+function parseDate(str){
+  if(!str) return null;
+  let s=String(str).trim()
+    .replace(/[０-９]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0))
+    .replace(/\s+/g,'');
+  if(!s) return null;
+  let m;
+  // 和暦：令和8年5月31日 / R8.5.31 / H31-4-30
+  m=s.match(/^(令和|令|R|r|平成|平|H|h|昭和|昭|S|s)\s*(元|\d{1,2})\D{0,2}(\d{1,2})\D{0,2}(\d{1,2})\D?$/);
+  if(m){
+    const base=ERA[m[1]];
+    const n=(m[2]==='元')?1:parseInt(m[2],10);
+    return validate(base+n, +m[3], +m[4]);
+  }
+  // 西暦：2026/5/31 2026-05-31 2026年5月31日
+  m=s.match(/^(\d{4})\D{1,2}(\d{1,2})\D{1,2}(\d{1,2})\D?$/);
+  if(m) return validate(+m[1],+m[2],+m[3]);
+  // 8桁：20260531
+  m=s.match(/^(\d{4})(\d{2})(\d{2})$/);
+  if(m) return validate(+m[1],+m[2],+m[3]);
+  return undefined; // 解釈不能
+}
+function validate(y,m,d){
+  if(y<1900||y>2200||m<1||m>12||d<1||d>31) return undefined;
+  const t=mkDate(y,m,d);
+  if(t.getFullYear()!==y||t.getMonth()!==m-1||t.getDate()!==d) return undefined;
+  return t;
+}
+function addDays(d,n){const t=new Date(d); t.setDate(t.getDate()+n); return t;}
+function addYears(d,n){const t=new Date(d); t.setFullYear(t.getFullYear()+n); return t;}
+/* 民法の期間計算：応当日の前日。月末日が起算前日のときは応当月の末日。 */
+function addMonthsEnd(d,n){
+  const y=d.getFullYear(), m=d.getMonth(), day=d.getDate();
+  const last=new Date(y,m+1,0).getDate();
+  const tLast=new Date(y,m+n+1,0).getDate();
+  return mkDate(y, m+n+1, (day===last)? tLast : Math.min(day,tLast));
+}
+function diffDays(a,b){return Math.round((b-a)/86400000);}
+/* 1区分が跨る暦年をすべて返す（区分は割合が同じ限り年をまたいで連続する） */
+function segYears(b){const out=[];for(let y=b.start.getFullYear();y<=b.end.getFullYear();y++)out.push(y);return out;}
+
+/* ===================== 数値ユーティリティ ===================== */
+function parseMoney(s){
+  if(s==null) return 0;
+  let t=String(s).replace(/[０-９]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0)).replace(/[,，\s円]/g,'');
+  if(!t) return 0;
+  const v=Number(t);
+  return (isFinite(v)&&v>=0)? Math.floor(v) : 0;
+}
+const yen = n => n.toLocaleString('ja-JP');
+const floorTo = (n,u) => Math.floor(n/u)*u;
+
+/* ===================== 税率テーブル ===================== */
+function loadRates(){
+  try{
+    const raw=localStorage.getItem(LS_KEY);
+    if(raw){
+      const a=JSON.parse(raw);
+      if(Array.isArray(a)&&a.length) return a.map(r=>({y:+r.y,low:+r.low,high:+r.high,check:!!r.check}));
+    }
+  }catch(e){}
+  return DEFAULT_RATES.map(r=>({...r, check:!!r.check}));
+}
+function saveRates(){ try{ localStorage.setItem(LS_KEY, JSON.stringify(rates)); }catch(e){} }
+function rateOf(y){ return rates.find(r=>r.y===y) || null; }
+
+function renderRates(){
+  const t=document.getElementById('rateTable');
+  let h='<tr><th style="width:120px">年</th><th style="width:150px">低率<br>国税:2月以内／地方税:1月以内</th><th style="width:150px">高率<br>上記期間経過後</th><th style="width:120px"></th><th style="width:52px"></th></tr>';
+  rates.slice().sort((a,b)=>a.y-b.y).forEach(r=>{
+    const era = r.y>=2019 ? ('令和'+((r.y-2018)===1?'元':(r.y-2018))) : ('平成'+(r.y-1988));
+    h+='<tr class="'+(r.check?'chk':'')+'">'
+      +'<td>'+r.y+'年（'+era+'）</td>'
+      +'<td><input data-y="'+r.y+'" data-k="low"  value="'+r.low+'"> %</td>'
+      +'<td><input data-y="'+r.y+'" data-k="high" value="'+r.high+'"> %</td>'
+      +'<td class="flag">'+(r.check?'⚠ 要確認':'')+'</td>'
+      +'<td><button class="ovbtn" data-del="'+r.y+'">削除</button></td>'
+      +'</tr>';
+  });
+  t.innerHTML=h;
+  t.querySelectorAll('input').forEach(i=>{
+    i.addEventListener('change',()=>{
+      const r=rateOf(+i.dataset.y); if(!r) return;
+      const v=parseFloat(i.value);
+      if(isFinite(v)&&v>=0&&v<100){ r[i.dataset.k]=v; r.check=false; }
+      saveRates(); renderRates(); calc();
+    });
+  });
+  t.querySelectorAll('[data-del]').forEach(b=>{
+    b.addEventListener('click',()=>{
+      rates=rates.filter(r=>r.y!==+b.dataset.del);
+      saveRates(); renderRates(); calc();
+    });
+  });
+}
+
+/* ===================== 日付フィールド ===================== */
+function dateField(key, label, optional, hint){
+  return '<div class="dfield" data-key="'+key+'">'
+    +'<label>'+label+(optional?' <span class="opt">（任意）</span>':'')+'</label>'
+    +'<div class="drow">'
+      +'<input type="text" class="d-text" placeholder="'+(hint||'2026/5/31')+'" autocomplete="off">'
+      +'<span class="dpick">'
+        +'<button type="button" class="d-btn" title="カレンダーから選択" aria-label="カレンダーから選択">📅</button>'
+        +'<input type="date" class="d-date" tabindex="-1" aria-hidden="true">'
+      +'</span>'
+    +'</div>'
+    +'<div class="wareki"></div>'
+  +'</div>';
+}
+function wireDateField(el){
+  const txt=el.querySelector('.d-text'), dat=el.querySelector('.d-date'), wk=el.querySelector('.wareki');
+  const show=()=>{
+    const v=txt.value.trim();
+    if(!v){ wk.textContent=''; wk.classList.remove('bad'); dat.value=''; el._date=null; return; }
+    const d=parseDate(v);
+    if(d===undefined||d===null){ wk.textContent='日付として読み取れません'; wk.classList.add('bad'); dat.value=''; el._date=null; return; }
+    wk.textContent=wareki(d); wk.classList.remove('bad'); dat.value=fmtISO(d); el._date=d;
+  };
+  txt.addEventListener('input',()=>{ show(); calc(); });
+  txt.addEventListener('blur',()=>{ if(el._date) txt.value=fmt(el._date); });
+  dat.addEventListener('change',()=>{
+    if(!dat.value){ txt.value=''; show(); calc(); return; }
+    const p=dat.value.split('-');
+    txt.value=fmt(mkDate(+p[0],+p[1],+p[2])); show(); calc();
+  });
+  const btn=el.querySelector('.d-btn');
+  if(btn) btn.addEventListener('click',()=>{
+    try{
+      if(typeof dat.showPicker==='function'){ dat.showPicker(); return; }
+    }catch(e){}
+    // showPicker 未対応ブラウザ向けフォールバック（テキスト欄への直接入力は常に使える）
+    dat.style.pointerEvents='auto'; dat.style.height='34px'; dat.style.opacity='0.01';
+    dat.focus(); dat.click();
+  });
+  el._get=()=>el._date||null;
+  el._raw=()=>txt.value.trim();
+}
+
+/* ===================== 画面組み立て ===================== */
+function build(){
+  document.getElementById('today').textContent='作成日：'+wareki(new Date()).replace(/（.）$/,'');
+
+  document.getElementById('commonDates').innerHTML=
+      dateField('sdue','法定納期限',false)
+    + dateField('due','納期限',true,'未入力＝法定納期限')
+    + dateField('pay','支払日（納付日）',false);
+
+  document.getElementById('oneYearDates').innerHTML =
+      dateField('onestart','1年ルールの起算日',true,'未入力＝法定納期限');
+
+  let h='';
+  TAXES.forEach(t=>{
+    h+='<tr data-row="'+t.id+'">'
+      +'<td>'+t.name+(t.memo?'<div style="font-size:10.5px;color:var(--muted)">'+t.memo+'</div>':'')+'</td>'
+      +'<td class="kind"><span class="tag '+t.kind+'">'+(t.kind==='n'?'延滞税':'延滞金')+'</span>'
+        +'<div style="font-size:10px;color:var(--muted);margin-top:2px">低率 '+(t.kind==='n'?'2か月':'1か月')+'</div></td>'
+      +'<td><input class="money" data-money="'+t.id+'" inputmode="numeric" placeholder="0"></td>'
+      +'<td class="num" data-c="base">–</td>'
+      +'<td class="num" data-c="days">–</td>'
+      +'<td class="num" data-c="low">–</td>'
+      +'<td class="num" data-c="high">–</td>'
+      +'<td class="num result" data-c="amt">–</td>'
+      +'<td class="noprint" style="text-align:center"><button class="ovbtn" data-ov="'+t.id+'">個別</button></td>'
+      +'</tr>'
+      +'<tr class="ovrow" data-ovrow="'+t.id+'" style="display:none"><td colspan="9">'
+        +'<div class="ovhead">'+t.name+' の日付を個別に指定（空欄の項目は共通条件を使用）</div>'
+        +'<div class="dates">'
+          + dateField(t.id+'_sdue','法定納期限',true,'共通を使用')
+          + dateField(t.id+'_due','納期限',true,'共通を使用')
+          + dateField(t.id+'_pay','支払日',true,'共通を使用')
+        +'</div>'
+      +'</td></tr>';
+  });
+  h+='<tr class="total"><td>合計</td><td></td>'
+    +'<td class="num" data-t="prin">–</td><td></td><td></td>'
+    +'<td class="num" data-t="low">–</td><td class="num" data-t="high">–</td>'
+    +'<td class="num result" data-t="amt">–</td><td class="noprint"></td></tr>';
+  document.getElementById('taxBody').innerHTML=h;
+
+  document.querySelectorAll('.dfield').forEach(wireDateField);
+  document.querySelectorAll('[data-money]').forEach(i=>{
+    i.addEventListener('input',calc);
+    i.addEventListener('blur',()=>{ const v=parseMoney(i.value); i.value = v? yen(v):''; calc(); });
+  });
+  document.querySelectorAll('[data-ov]').forEach(b=>{
+    b.addEventListener('click',()=>{
+      const r=document.querySelector('[data-ovrow="'+b.dataset.ov+'"]');
+      const on = r.style.display==='none';
+      r.style.display = on?'':'none';
+      b.classList.toggle('on',on);
+      if(!on){ r.querySelectorAll('.d-text').forEach(t=>{t.value='';t.dispatchEvent(new Event('input'));}); }
+    });
+  });
+  document.getElementById('oneYear').addEventListener('change',function(){
+    document.getElementById('oneYearBox').style.display = this.checked?'':'none';
+    calc();
+  });
+  document.getElementById('btnPrint').addEventListener('click',()=>window.print());
+  document.getElementById('btnCopy').addEventListener('click',copyTSV);
+  document.getElementById('btnClear').addEventListener('click',()=>{
+    if(!confirm('入力値をすべてクリアします。よろしいですか？（割合テーブルは保持されます）')) return;
+    document.querySelectorAll('.d-text').forEach(t=>{t.value=''; t.dispatchEvent(new Event('input'));});
+    document.querySelectorAll('[data-money]').forEach(i=>i.value='');
+    document.getElementById('oneYear').checked=false;
+    document.getElementById('oneYearBox').style.display='none';
+    calc();
+  });
+  document.getElementById('btnAddYear').addEventListener('click',()=>{
+    const max=Math.max(...rates.map(r=>r.y));
+    const s=prompt('追加する年（西暦）', String(max+1));
+    if(!s) return;
+    const y=parseInt(s,10);
+    if(!isFinite(y)||y<1900||y>2200||rateOf(y)) return;
+    const last=rateOf(max)||{low:2.4,high:8.7};
+    rates.push({y, low:last.low, high:last.high, check:true});
+    saveRates(); renderRates(); calc();
+  });
+  document.getElementById('btnResetRates').addEventListener('click',()=>{
+    if(!confirm('割合テーブルを初期値に戻します。編集内容は失われます。')) return;
+    rates=DEFAULT_RATES.map(r=>({...r,check:!!r.check}));
+    saveRates(); renderRates(); calc();
+  });
+
+  renderRates();
+  calc();
+}
+
+function getField(key){
+  const el=document.querySelector('.dfield[data-key="'+key+'"]');
+  return {date: el._get(), raw: el._raw()};
+}
+
+/* ===================== 計算本体 ===================== */
+function calcOne(o){
+  // o: {principal, sdue, due, pay, isLocal, oneYear}
+  const res={base:0, days:0, rawDays:0, exDays:0, low:0, high:0, exact:0, amount:0, buckets:[], missing:[]};
+  // 計算の基礎となる税額
+  //   国税  ：1万円未満切捨（全額1万円未満も切捨）           …国税通則法118条3項
+  //   地方税：1,000円未満切捨。ただし全額が2,000円未満なら切捨 …地方税法20条の4の2第5項
+  res.base = o.isLocal
+    ? (o.principal < 2000 ? 0 : floorTo(o.principal,1000))
+    : floorTo(o.principal,10000);
+  if(res.base<=0 || !o.sdue || !o.pay) return res;
+
+  const start = addDays(o.sdue,1);
+  const end   = o.pay;
+  res.rawDays = Math.max(0, diffDays(start,end)+1);
+  if(res.rawDays<=0) return res;
+
+  const due = o.due || o.sdue;
+  const lowEnd = addMonthsEnd(due, o.isLocal?1:2);
+
+  // 1年ルール（除算期間）: 起算日の1年後の翌日 〜 納期限（修正申告書の提出日等）
+  let exS=null, exE=null;
+  if(o.oneYear){
+    const oneY = addYears(o.oneStart || o.sdue, 1);
+    if(ymd(due) > ymd(oneY)){ exS = addDays(oneY,1); exE = due; }
+  }
+
+  // 割合が変わらない連続した期間を1区分にまとめる（国税庁・自治体の算式に合わせる）
+  const segs=[]; let cur=null, gap=false;
+  for(let d=new Date(start); ymd(d)<=ymd(end); d=addDays(d,1)){
+    if(exS && ymd(d)>=ymd(exS) && ymd(d)<=ymd(exE)){ res.exDays++; gap=true; continue; }
+    const type = (ymd(d)<=ymd(lowEnd)) ? 'low' : 'high';
+    const r = rateOf(d.getFullYear());
+    const rate = r ? r[type] : null;
+    if(cur && !gap && cur.type===type && cur.rate===rate){ cur.days++; cur.end=new Date(d); }
+    else { cur={type, rate, start:new Date(d), end:new Date(d), days:1, amt:0}; segs.push(cur); }
+    gap=false;
+  }
+
+  // 各区分ごとに 1円未満切捨（国税：通則法／国税庁「延滞税の計算方法」の算式、地方税も同様）
+  let total=0;
+  segs.forEach(s=>{
+    if(s.rate==null){ res.missing.push(s.start.getFullYear()); s.amt=0; return; }
+    s.amt = Math.floor(res.base * (s.rate/100) * s.days / 365);
+    total += s.amt;
+    if(s.type==='low') res.low+=s.amt; else res.high+=s.amt;
+  });
+  res.buckets=segs;
+  res.days = res.rawDays - res.exDays;
+  res.exact = total;                      // 区分ごと切捨後の合計（端数処理前の額）
+  let amt = floorTo(total,100);           // 100円未満切捨
+  if(amt<1000) amt=0;                     // 全額1,000円未満は切捨
+  res.amount = amt;
+  res.exS=exS; res.exE=exE; res.lowEnd=lowEnd; res.start=start; res.end=end; res.due=due;
+  return res;
+}
+
+let LAST=[];
+
+function calc(){
+  const cS=getField('sdue'), cD=getField('due'), cP=getField('pay');
+  const oneYear=document.getElementById('oneYear').checked;
+  const cO=getField('onestart');
+  const alerts=[]; const missing=new Set();
+
+  if(cS.raw && cS.date===undefined) alerts.push(['e','共通の「法定納期限」が日付として読み取れません。']);
+  if(cD.raw && cD.date===undefined) alerts.push(['e','共通の「納期限」が日付として読み取れません。']);
+  if(cP.raw && cP.date===undefined) alerts.push(['e','共通の「支払日」が日付として読み取れません。']);
+  if(cO.raw && cO.date===undefined) alerts.push(['e','「1年ルールの起算日」が日付として読み取れません。']);
+
+  let tot={prin:0, low:0, high:0, amt:0};
+  LAST=[];
+
+  TAXES.forEach(t=>{
+    const row=document.querySelector('[data-row="'+t.id+'"]');
+    const principal=parseMoney(document.querySelector('[data-money="'+t.id+'"]').value);
+    const sdue=getField(t.id+'_sdue').date || cS.date;
+    const due =getField(t.id+'_due').date  || cD.date;
+    const pay =getField(t.id+'_pay').date  || cP.date;
+    const isLocal = t.kind==='l';
+
+    const r=calcOne({principal, sdue, due, pay, isLocal, oneYear, oneStart: cO.date || sdue});
+    r.tax=t; r.principal=principal; r.sdue=sdue; r.pay=pay; r.isLocal=isLocal;
+    LAST.push(r);
+    r.missing.forEach(y=>missing.add(y));
+
+    const set=(k,v,zero)=>{
+      const c=row.querySelector('[data-c="'+k+'"]');
+      c.textContent=v; c.classList.toggle('zero',!!zero);
+    };
+    const ready = principal>0 && sdue && pay;
+    if(!ready){
+      set('base','–',1); set('days','–',1); set('low','–',1); set('high','–',1); set('amt','–',1);
+    }else if(r.base<=0){
+      set('base','0',1); set('days','–',1); set('low','–',1); set('high','–',1); set('amt','0',1);
+    }else{
+      set('base',yen(r.base));
+      set('days', r.days+'日' + (r.exDays? '　(除算'+r.exDays+'日)':''));
+      set('low',  yen(r.low));
+      set('high', yen(r.high));
+      set('amt',  yen(r.amount), r.amount===0);
+    }
+    if(ready && r.base>0){
+      tot.prin+=principal; tot.low+=r.low; tot.high+=r.high; tot.amt+=r.amount;
+    }else if(ready){ tot.prin+=principal; }
+
+    if(ready && sdue && pay && ymd(pay)<=ymd(sdue)){
+      alerts.push(['w', t.name+'：支払日が法定納期限以前です。延滞税・延滞金は生じません。']);
+    }
+    if(ready && r.base>0 && principal>0 && r.base===0){}
+    if(ready && principal>0 && r.base===0){
+      alerts.push(['w', t.name+'：本税が'+(isLocal?'1,000円':'10,000円')+'未満のため、計算の基礎となる税額が0円となり延滞'+(isLocal?'金':'税')+'は生じません。']);
+    }
+  });
+
+  const T=s=>document.querySelector('[data-t="'+s+'"]');
+  T('prin').textContent = tot.prin? yen(tot.prin):'–';
+  T('low').textContent  = tot.amt||tot.low? yen(tot.low):'–';
+  T('high').textContent = tot.amt||tot.high? yen(tot.high):'–';
+  T('amt').textContent  = (tot.prin? yen(tot.amt):'–');
+
+  if(missing.size){
+    alerts.push(['e','適用割合が未登録の年があります（'+[...missing].sort().join('・')+'年）。「適用割合テーブル」で追加してください。該当年の期間は0円として集計されています。']);
+  }
+  const chk=rates.filter(r=>r.check).map(r=>r.y);
+  const usedYears=new Set(); LAST.forEach(r=>r.buckets.forEach(b=>segYears(b).forEach(y=>usedYears.add(y))));
+  const hit=chk.filter(y=>usedYears.has(y));
+  if(hit.length){
+    alerts.push(['w','<b>'+hit.join('・')+'年の割合は未確認の初期値です。</b>国税庁「延滞税の割合」および自治体の告示で確認し、割合テーブルを更新してください。']);
+  }
+  const future=[...usedYears].filter(y=>y>RATE_LAST).sort();
+  if(future.length){
+    alerts.push(['w','<b>'+future.join('・')+'年は、'+RATE_ASOF+'時点で割合が告示されていない年です。</b>平均貸付割合は財務大臣が前年11月30日までに告示します。告示後の数値を割合テーブルに入力し直してください。']);
+  }
+  if(oneYear){
+    const applied=LAST.filter(r=>r.exDays>0).length;
+    if(!applied && LAST.some(r=>r.base>0)){
+      alerts.push(['w','1年ルールにチェックが入っていますが、いずれの税目にも除算期間が生じていません。「納期限」が起算日の1年後より後の日付になっているか確認してください。']);
+    }
+  }
+  renderAlerts(alerts);
+  renderBreakdown();
+  renderUsedRates();
+}
+
+/* 本計算で実際に適用された割合を明示する */
+function renderUsedRates(){
+  const box=document.getElementById('usedRates');
+  const used=new Map(); // y -> {low:bool, high:bool}
+  let anyN=false, anyL=false;
+  LAST.forEach(r=>{
+    if(r.base<=0) return;
+    if(r.isLocal) anyL=true; else anyN=true;
+    r.buckets.forEach(b=>{
+      segYears(b).forEach(y=>{
+        if(!used.has(y)) used.set(y,{low:false,high:false});
+        used.get(y)[b.type]=true;
+      });
+    });
+  });
+  if(!used.size){
+    box.innerHTML='<b>本計算に適用した割合</b>　—　法定納期限・支払日・本税を入力すると、実際に適用された割合がここに表示されます。'
+      +'<div class="s" style="font-size:11.5px;color:#42505e;margin-top:5px">初期値は令和8年分まで一次情報で確認済み（確認日 '+RATE_ASOF+'）。出典はページ下部「根拠・出典」。</div>';
+    return;
+  }
+  const ys=[...used.keys()].sort();
+  let h='<b>本計算に適用した割合</b>'
+    +'<table><tr><th>年</th><th>低率<br>国税:納期限翌日から2か月<br>地方税:納期限翌日から1か月</th><th>高率<br>上記期間経過後</th></tr>';
+  ys.forEach(y=>{
+    const r=rateOf(y), u=used.get(y);
+    const era = y>=2019?('令和'+((y-2018)===1?'元':(y-2018))):('平成'+(y-1988));
+    const cell=(k)=>{
+      if(!r) return '<span style="color:var(--err)">未登録</span>';
+      const on=u[k];
+      return '<span style="'+(on?'font-weight:700':'color:#9aa3ad')+'">'+r[k].toFixed(1)+' %</span>'+(on?'':'<span style="font-size:10px;color:#9aa3ad">（不適用）</span>');
+    };
+    h+='<tr><td>'+y+'年（'+era+'）</td><td>'+cell('low')+'</td><td>'+cell('high')+'</td></tr>';
+  });
+  h+='</table>';
+  const kinds=[]; if(anyN) kinds.push('国税（延滞税）は低率2か月'); if(anyL) kinds.push('地方税（延滞金）は低率1か月');
+  h+='<div style="font-size:11.5px;color:#42505e">太字が実際に適用された割合。'+(kinds.length?kinds.join('／')+'。':'')
+    +'　割合の出典・確認日（'+RATE_ASOF+'）はページ下部「根拠・出典」。</div>';
+  box.innerHTML=h;
+}
+
+function renderAlerts(list){
+  const box=document.getElementById('alerts');
+  const seen=new Set();
+  box.innerHTML=list.filter(a=>{const k=a[0]+a[1]; if(seen.has(k))return false; seen.add(k); return true;})
+    .map(a=>'<div class="msg '+a[0]+'">'+a[1]+'</div>').join('');
+}
+
+function renderBreakdown(){
+  const box=document.getElementById('breakdown');
+  const rows=LAST.filter(r=>r.base>0 && r.buckets.length);
+  if(!rows.length){ box.innerHTML='<div style="color:var(--muted);font-size:12.5px">法定納期限・支払日・本税を入力すると内訳が表示されます。</div>'; return; }
+  let h='';
+  rows.forEach(r=>{
+    const unit=r.isLocal?'延滞金':'延滞税';
+    h+='<div class="bk"><div class="h"><span>'+r.tax.name+'　<span class="r">'+unit+'　計算基礎 '+yen(r.base)+' 円</span></span>'
+      +'<span class="r">'+fmt(r.start)+' 〜 '+fmt(r.end)+'　／　低率適用の末日 '+fmt(r.lowEnd)+'（'+(r.isLocal?'納期限の翌日から1か月':'納期限の翌日から2か月')+'）</span></div>'
+      +'<table class="bkt"><tr><th>期間区分（割合が変わるごとに区分）</th><th>日数</th><th>割合</th><th>金額（1円未満切捨）</th></tr>';
+    r.buckets.forEach(b=>{
+      h+='<tr><td>'+fmt(b.start)+' 〜 '+fmt(b.end)+'　<b>'+(b.type==='low'?'低率':'高率')+'</b></td>'
+        +'<td class="num">'+b.days+' 日</td>'
+        +'<td class="num">'+(b.rate==null?'<span style="color:var(--err)">未登録</span>':b.rate.toFixed(1)+' %')+'</td>'
+        +'<td class="num">'+(b.rate==null?'–':yen(b.amt))+'</td></tr>';
+    });
+    if(r.exDays>0){
+      h+='<tr class="excl"><td>除算期間（1年ルール）　'+fmt(r.exS)+' 〜 '+fmt(r.exE)+'</td>'
+        +'<td class="num">▲'+r.exDays+' 日</td><td class="num">–</td><td class="num">–</td></tr>';
+    }
+    h+='<tr class="sumrow"><td>計（各区分の合計）</td>'
+      +'<td class="num">'+r.days+' 日</td><td></td><td class="num">'+yen(r.exact)+'</td></tr>'
+      +'<tr class="sumrow"><td>'+unit+'（100円未満切捨・1,000円未満は全額切捨）</td><td></td><td></td><td class="num" style="font-size:13.5px">'+yen(r.amount)+' 円</td></tr>'
+      +'</table></div>';
+  });
+  box.innerHTML=h;
+}
+
+/* ===================== コピー ===================== */
+function copyTSV(){
+  const cS=getField('sdue').date, cD=getField('due').date, cP=getField('pay').date;
+  const L=[];
+  L.push('延滞税・延滞金 計算結果（試算）');
+  L.push('法定納期限\t'+(cS?fmt(cS):''));
+  L.push('納期限\t'+(cD?fmt(cD):'（法定納期限と同じ）'));
+  L.push('支払日\t'+(cP?fmt(cP):''));
+  L.push('1年ルール\t'+(document.getElementById('oneYear').checked?'適用':'不適用'));
+  L.push('');
+  L.push('税目\t区分\t本税\t計算基礎\t対象日数\t低率期間分\t高率期間分\t延滞税・延滞金');
+  let tp=0,ta=0;
+  LAST.forEach(r=>{
+    if(r.principal<=0) return;
+    tp+=r.principal; ta+=r.amount;
+    L.push([r.tax.name, r.isLocal?'延滞金':'延滞税', r.principal, r.base, r.days,
+            r.low, r.high, r.amount].join('\t'));
+  });
+  L.push(['合計','', tp,'','','','', ta].join('\t'));
+  L.push('');
+  L.push('【適用した割合】');
+  L.push('年	低率(国税:2月/地方税:1月)	高率');
+  const uy=new Set(); LAST.forEach(r=>{if(r.base>0) r.buckets.forEach(b=>segYears(b).forEach(y=>uy.add(y)));});
+  [...uy].sort().forEach(y=>{const r=rateOf(y); if(r) L.push(y+'年	'+r.low.toFixed(1)+'%	'+r.high.toFixed(1)+'%');});
+  L.push('');
+  L.push('※実額未確認の試算値。割合の出典：国税庁「延滞税の割合」／総務省「加算金、延滞金、還付加算金」（確認日 '+RATE_ASOF+'）');
+  L.push('※国税は納期限の翌日から2か月まで低率、地方税は1か月まで低率。計算基礎の切捨は国税1万円・地方税1千円。');
+  const txt=L.join('\r\n');
+  const done=()=>{const m=document.getElementById('copyMsg'); m.textContent='コピーしました'; setTimeout(()=>m.textContent='',2500);};
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+    navigator.clipboard.writeText(txt).then(done,()=>fallback(txt,done));
+  }else fallback(txt,done);
+}
+function fallback(txt,done){
+  const ta=document.createElement('textarea');
+  ta.value=txt; ta.style.position='fixed'; ta.style.opacity='0';
+  document.body.appendChild(ta); ta.select();
+  try{ document.execCommand('copy'); done(); }catch(e){ alert('コピーできませんでした'); }
+  document.body.removeChild(ta);
+}
+
+build();
+</script>
+</body>
+</html>
