@@ -1019,13 +1019,14 @@ function renderUsedRates(){
     const cell=(k)=>{
       if(!r) return '<span style="color:var(--err)">未登録</span>';
       const on=u[k];
-      return '<span style="'+(on?'font-weight:700':'color:#9aa3ad')+'">'+r[k].toFixed(1)+' %</span>'+(on?'':'<span style="font-size:10px;color:#9aa3ad">（不適用）</span>');
+      if(!on) return '<span style="color:#b3aca2" title="この計算では、この区分の期間が生じていません">—</span>';
+      return '<span style="font-weight:700">'+r[k].toFixed(1)+' %</span>';
     };
     h+='<tr><td>'+y+'年（'+era+'）</td><td>'+cell('low')+'</td><td>'+cell('high')+'</td></tr>';
   });
   h+='</table>';
   const kinds=[]; if(anyN) kinds.push('国税（延滞税）は低率2か月'); if(anyL) kinds.push('地方税（延滞金）は低率1か月');
-  h+='<div style="font-size:11.5px;color:#42505e">太字が実際に適用された割合。'+(kinds.length?kinds.join('／')+'。':'')
+  h+='<div style="font-size:11.5px;color:#42505e">表示しているのは、この計算で実際に適用された割合だけです（該当する期間が生じなかった区分は —）。'+(kinds.length?kinds.join('／')+'。':'')
     +'　割合の出典・確認日（'+RATE_ASOF+'）はページ下部「根拠・出典」。</div>';
   box.innerHTML=h;
 }
