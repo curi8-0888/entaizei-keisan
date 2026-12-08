@@ -34,7 +34,7 @@
 
 端数処理は国税庁「延滞税の計算方法」の算式に従い、**期間区分ごとに1円未満を切捨 → 合計 → 100円未満を切捨**（全額1,000円未満は切捨）としています。
 
-令和8年は 2.8% / 9.1%、令和4〜7年は 2.4% / 8.7%。平成22年分まで収録しています。
+令和9年は 3.2% / 9.5%、令和8年は 2.8% / 9.1%、令和4〜7年は 2.4% / 8.7%。平成22年分まで収録しています。
 
 ## 検証
 
@@ -49,10 +49,11 @@
 - [国税庁 延滞税の計算方法](https://www.nta.go.jp/taxes/nozei/entaizei/keisan/entai.htm)
 - [国税庁 No.9205 延滞税について](https://www.nta.go.jp/taxes/shiraberu/taxanswer/osirase/9205.htm)
 - [総務省 加算金、延滞金、還付加算金](https://www.soumu.go.jp/main_sosiki/jichi_zeisei/czaisei/czaisei_seido/149767_30.html)
+- [総務省 加算金、延滞金、還付加算金の割合（PDF）](https://www.soumu.go.jp/main_content/001103653.pdf)
 - [北海道 道税の延滞金](https://www.pref.hokkaido.lg.jp/sm/zim/noufu/noufu401.html)
 - [札幌市 延滞金](https://www.city.sapporo.jp/ncms/citytax/osameru/entaikin.html)
 
-割合の最終確認日: 2026年9月1日
+割合の最終確認日: 2026年12月8日（令和9年分まで反映済み）
 
 ## 免責
 
